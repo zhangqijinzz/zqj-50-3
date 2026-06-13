@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useStore } from '@/store/useStore';
 import { Sparkles, Carrot, UtensilsCrossed, AlertTriangle, ChevronRight, RefreshCw } from 'lucide-react';
-import type { StockIngredientWithStatus } from '@/types';
+import type { StockIngredientWithStatus, Member } from '@/types';
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -27,9 +27,10 @@ function getGreeting() {
 }
 
 export function Dashboard() {
-  const { stockIngredients, getStockByStatus, getMatchedRecipes } = useStore();
+  const { stockIngredients, getStockByStatus, getMatchedRecipesForMember, getMatchedRecipes, family, currentMemberId, getMemberById, getCurrentMember } = useStore();
   const { urgent, warning } = getStockByStatus();
-  const matched = getMatchedRecipes();
+  const matched = family && currentMemberId ? getMatchedRecipesForMember(currentMemberId) : getMatchedRecipes();
+  const currentMember = getCurrentMember();
 
   const totalIngredients = stockIngredients.length;
   const urgentCount = urgent.length;
@@ -48,7 +49,12 @@ export function Dashboard() {
         <motion.header variants={itemVariants} className="mb-8">
           <div className="flex items-center gap-2 text-brand-500 text-sm font-medium mb-2">
             <Sparkles size={16} />
-            <span>{getGreeting()}，小厨神👋</span>
+            <span>{getGreeting()}，{currentMember ? currentMember.name : '小厨神'}👋</span>
+            {family && (
+              <Link to="/family" className="ml-1 chip-blue !py-0.5 hover:bg-brand-100 transition-colors">
+                🏠 {family.name}
+              </Link>
+            )}
           </div>
           <h1 className="font-display text-3xl leading-tight">
             <span className="text-gradient">料理残局</span>
@@ -153,7 +159,7 @@ export function Dashboard() {
             </div>
             <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-thin -mx-4 px-4">
               {urgent.slice(0, 5).map((item, idx) => (
-                <UrgentCard key={item.id} item={item} index={idx} />
+                <UrgentCard key={item.id} item={item} index={idx} member={family ? getMemberById(item.addedByMemberId) : null} />
               ))}
             </div>
           </motion.div>
@@ -237,7 +243,7 @@ export function Dashboard() {
   );
 }
 
-function UrgentCard({ item, index }: { item: StockIngredientWithStatus; index: number }) {
+function UrgentCard({ item, index, member }: { item: StockIngredientWithStatus; index: number; member: Member | null }) {
   return (
     <motion.div
       initial={{ opacity: 0, x: 20 }}
@@ -256,6 +262,13 @@ function UrgentCard({ item, index }: { item: StockIngredientWithStatus; index: n
             : `剩${item.remainingDays}天`}
         </span>
       </div>
+      {member && (
+        <div className="text-center mt-1">
+          <span className="text-[10px] text-gray-400">
+            {member.avatar} {member.name}
+          </span>
+        </div>
+      )}
     </motion.div>
   );
 }

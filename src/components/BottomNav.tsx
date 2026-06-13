@@ -1,12 +1,13 @@
 import { NavLink } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Home, Carrot, UtensilsCrossed, AlertTriangle } from 'lucide-react';
+import { Home, Carrot, UtensilsCrossed, AlertTriangle, Users } from 'lucide-react';
 
 const navItems = [
   { to: '/', label: '首页', icon: Home, emoji: '🏠' },
   { to: '/ingredients', label: '食材', icon: Carrot, emoji: '🥕' },
   { to: '/recipes', label: '菜谱', icon: UtensilsCrossed, emoji: '🍳' },
   { to: '/expiring', label: '临期', icon: AlertTriangle, emoji: '⏰' },
+  { to: '/family', label: '家庭', icon: Users, emoji: '👥' },
 ];
 
 export function BottomNav() {

@@ -17,9 +17,12 @@ export function Ingredients() {
     isInStock,
     addStockIngredient,
     removeStockIngredient,
+    canRemoveStockIngredient,
     updatePurchaseDate,
     stockIngredients,
     addCustomIngredient,
+    family,
+    getMemberById,
   } = useStore();
 
   const ingredients = getIngredientsByCategory(activeCategory);
@@ -192,43 +195,50 @@ export function Ingredients() {
               <h2 className="font-display text-lg text-gray-800">
                 📦 在库食材 ({stockIngredients.length})
               </h2>
-              <button
-                onClick={() => {
-                  stockIngredients.forEach((s) => removeStockIngredient(s.id));
-                }}
-                className="text-xs text-gray-400 hover:text-danger transition-colors"
-              >
-                全部清空
-              </button>
             </div>
             <div className="flex flex-wrap gap-2">
               <AnimatePresence mode="popLayout">
-                {stockIngredients.map((s) => (
-                  <motion.span
-                    key={s.id}
-                    layout
-                    initial={{ opacity: 0, scale: 0.8 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.8 }}
-                    className={`inline-flex items-center gap-1.5 pl-2 pr-1 py-1 rounded-full text-sm ${
-                      CATEGORY_LABELS[s.category].color
-                        .split(' ')
-                        .map((c) =>
-                          c.replace('from-', 'bg-').replace('-400', '-100')
-                        )
-                        .join(' ')
-                    }`}
-                  >
-                    <span className="text-lg">{s.emoji}</span>
-                    <span className="text-gray-700">{s.name}</span>
-                    <button
-                      onClick={() => removeStockIngredient(s.id)}
-                      className="w-5 h-5 rounded-full bg-white/80 hover:bg-white text-gray-500 hover:text-danger flex items-center justify-center ml-1 transition-colors"
+                {stockIngredients.map((s) => {
+                  const canRemove = canRemoveStockIngredient(s.id);
+                  const member = family ? getMemberById(s.addedByMemberId) : null;
+                  return (
+                    <motion.span
+                      key={s.id}
+                      layout
+                      initial={{ opacity: 0, scale: 0.8 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.8 }}
+                      className={`inline-flex items-center gap-1.5 pl-2 pr-1 py-1 rounded-full text-sm ${
+                        CATEGORY_LABELS[s.category].color
+                          .split(' ')
+                          .map((c) =>
+                            c.replace('from-', 'bg-').replace('-400', '-100')
+                          )
+                          .join(' ')
+                      }`}
                     >
-                      <X size={12} strokeWidth={3} />
-                    </button>
-                  </motion.span>
-                ))}
+                      <span className="text-lg">{s.emoji}</span>
+                      <span className="text-gray-700">{s.name}</span>
+                      {member && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-white/60 text-gray-500">
+                          {member.avatar} {member.name}
+                        </span>
+                      )}
+                      {canRemove ? (
+                        <button
+                          onClick={() => removeStockIngredient(s.id)}
+                          className="w-5 h-5 rounded-full bg-white/80 hover:bg-white text-gray-500 hover:text-danger flex items-center justify-center ml-1 transition-colors"
+                        >
+                          <X size={12} strokeWidth={3} />
+                        </button>
+                      ) : (
+                        <span className="w-5 h-5 rounded-full bg-white/30 flex items-center justify-center ml-1 text-gray-300" title="仅添加者可删除">
+                          <X size={12} strokeWidth={3} />
+                        </span>
+                      )}
+                    </motion.span>
+                  );
+                })}
               </AnimatePresence>
             </div>
           </motion.div>

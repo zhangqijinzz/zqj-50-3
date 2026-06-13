@@ -4,6 +4,7 @@ import { Dashboard } from '@/pages/Dashboard';
 import { Ingredients } from '@/pages/Ingredients';
 import { Recipes } from '@/pages/Recipes';
 import { Expiring } from '@/pages/Expiring';
+import { Family } from '@/pages/Family';
 import { BottomNav } from '@/components/BottomNav';
 
 function PageWrapper({ children }: { children: React.ReactNode }) {
@@ -32,6 +33,7 @@ function AppContent() {
           <Route path="/ingredients" element={<Ingredients />} />
           <Route path="/recipes" element={<Recipes />} />
           <Route path="/expiring" element={<Expiring />} />
+          <Route path="/family" element={<Family />} />
           <Route path="*" element={<Dashboard />} />
         </Routes>
       </PageWrapper>

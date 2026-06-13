@@ -36,11 +36,11 @@ const statusConfig: Record<ExpiryStatus, { label: string; chipClass: string; bar
 };
 
 export function Expiring() {
-  const { getStockWithStatus, getStockByStatus, removeStockIngredient, getMatchedRecipes } = useStore();
+  const { getStockWithStatus, getStockByStatus, removeStockIngredient, canRemoveStockIngredient, getMatchedRecipes, getMatchedRecipesForMember, currentMemberId, family, getMemberById } = useStore();
 
   const allStock = getStockWithStatus();
   const { urgent, warning, fresh, expired } = getStockByStatus();
-  const matchedRecipes = getMatchedRecipes();
+  const matchedRecipes = family && currentMemberId ? getMatchedRecipesForMember(currentMemberId) : getMatchedRecipes();
 
   const urgentRecipeFor = (item: StockIngredientWithStatus) => {
     return matchedRecipes
@@ -66,6 +66,8 @@ export function Expiring() {
             {items.map((item, idx) => {
               const config = statusConfig[item.status];
               const recipe = showRecipes ? urgentRecipeFor(item) : null;
+              const canRemove = canRemoveStockIngredient(item.id);
+              const member = family ? getMemberById(item.addedByMemberId) : null;
               return (
                 <TimelineItem
                   key={item.id}
@@ -73,6 +75,8 @@ export function Expiring() {
                   config={config}
                   index={idx}
                   recipe={recipe}
+                  canRemove={canRemove}
+                  member={member}
                   onRemove={() => removeStockIngredient(item.id)}
                 />
               );
@@ -254,12 +258,16 @@ function TimelineItem({
   config,
   index,
   recipe,
+  canRemove,
+  member,
   onRemove,
 }: {
   item: StockIngredientWithStatus;
   config: (typeof statusConfig)[ExpiryStatus];
   index: number;
   recipe?: import('@/types').MatchedRecipe;
+  canRemove: boolean;
+  member: import('@/types').Member | null;
   onRemove: () => void;
 }) {
   const expiryDate = new Date(item.purchaseDate);
@@ -307,16 +315,30 @@ function TimelineItem({
                     <Clock size={11} />
                     入库 {item.purchaseDate.slice(5)}
                   </span>
+                  {member && (
+                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-white/60 text-gray-500">
+                      {member.avatar} {member.name}
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
-            <button
-              onClick={onRemove}
-              className="flex-shrink-0 w-8 h-8 rounded-full bg-white/60 hover:bg-danger hover:text-white text-gray-400 flex items-center justify-center transition-all"
-              title="移除"
-            >
-              <Trash2 size={14} />
-            </button>
+            {canRemove ? (
+              <button
+                onClick={onRemove}
+                className="flex-shrink-0 w-8 h-8 rounded-full bg-white/60 hover:bg-danger hover:text-white text-gray-400 flex items-center justify-center transition-all"
+                title="移除"
+              >
+                <Trash2 size={14} />
+              </button>
+            ) : (
+              <span
+                className="flex-shrink-0 w-8 h-8 rounded-full bg-white/30 text-gray-300 flex items-center justify-center"
+                title="仅添加者可删除"
+              >
+                <Trash2 size={14} />
+              </span>
+            )}
           </div>
 
           {item.status !== 'expired' && item.status !== 'fresh' && (

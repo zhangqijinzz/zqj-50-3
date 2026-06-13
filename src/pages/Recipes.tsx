@@ -13,12 +13,19 @@ const FILTERS: { key: FilterKey; label: string; emoji: string }[] = [
 ];
 
 export function Recipes() {
-  const { getFilteredRecipes, getMatchedRecipes, preferences, togglePreference, stockIngredients } = useStore();
+  const { getFilteredRecipes, getMatchedRecipes, getMatchedRecipesForMember, preferences, togglePreference, stockIngredients, family, currentMemberId, getMemberById } = useStore();
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [shuffleSeed, setShuffleSeed] = useState(0);
 
-  const filtered = getFilteredRecipes();
-  const allMatched = getMatchedRecipes();
+  const allMatched = family && currentMemberId ? getMatchedRecipesForMember(currentMemberId) : getMatchedRecipes();
+  const filtered = family && currentMemberId
+    ? getFilteredRecipes().sort((a, b) => {
+        const aHasOwner = a.ownerMemberIds.includes(currentMemberId) ? 1 : 0;
+        const bHasOwner = b.ownerMemberIds.includes(currentMemberId) ? 1 : 0;
+        if (bHasOwner !== aHasOwner) return bHasOwner - aHasOwner;
+        return 0;
+      })
+    : getFilteredRecipes();
 
   const displayRecipes = useMemo(() => {
     if (shuffleSeed === 0) return filtered;
@@ -150,6 +157,9 @@ export function Recipes() {
                   onToggle={() =>
                     setExpandedId(expandedId === recipe.id ? null : recipe.id)
                   }
+                  family={family}
+                  currentMemberId={currentMemberId}
+                  getMemberById={getMemberById}
                 />
               ))}
             </AnimatePresence>
@@ -165,13 +175,19 @@ function RecipeCard({
   index,
   expanded,
   onToggle,
+  family,
+  currentMemberId,
+  getMemberById,
 }: {
   recipe: MatchedRecipe;
   index: number;
   expanded: boolean;
   onToggle: () => void;
+  family: import('@/types').Family | null;
+  currentMemberId: string | null;
+  getMemberById: (id: string) => import('@/types').Member | null;
 }) {
-  const { matchPercentage, tags, cookTimeMinutes, potCount, coverEmoji, name, description, requiredIngredients, matchedIngredients, missingIngredients, steps } = recipe;
+  const { matchPercentage, tags, cookTimeMinutes, potCount, coverEmoji, name, description, requiredIngredients, matchedIngredients, missingIngredients, steps, ownerMemberIds } = recipe;
 
   const matchColor =
     matchPercentage >= 80
@@ -257,7 +273,27 @@ function RecipeCard({
                 {tags.quickMeal && <span className="chip-green">⚡ 快手</span>}
                 {tags.lessDishes && <span className="chip-green">🧽 少洗</span>}
                 {tags.vegetarian && <span className="chip-green">🥗 素</span>}
+                {family && currentMemberId && ownerMemberIds.includes(currentMemberId) && (
+                  <span className="chip bg-brand-500/10 text-brand-600">🫵 含我的食材</span>
+                )}
               </div>
+              {family && ownerMemberIds.length > 0 && (
+                <div className="flex items-center gap-1 mb-2">
+                  <span className="text-[10px] text-gray-400">食材来自</span>
+                  {ownerMemberIds.slice(0, 4).map((mid) => {
+                    const m = getMemberById(mid);
+                    if (!m) return null;
+                    return (
+                      <span key={mid} className="text-[10px] px-1.5 py-0.5 rounded-full bg-cream-100 text-gray-500">
+                        {m.avatar} {m.name}
+                      </span>
+                    );
+                  })}
+                  {ownerMemberIds.length > 4 && (
+                    <span className="text-[10px] text-gray-400">+{ownerMemberIds.length - 4}</span>
+                  )}
+                </div>
+              )}
               <div className="flex flex-wrap gap-1">
                 {requiredIngredients.slice(0, 5).map((id) => {
                   const ing = getIngredientById(id);
