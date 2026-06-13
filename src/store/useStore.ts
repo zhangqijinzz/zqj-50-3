@@ -53,6 +53,7 @@ interface StoreState {
   getMatchedRecipes: () => MatchedRecipe[];
   getFilteredRecipes: () => MatchedRecipe[];
   getMatchedRecipesForMember: (memberId: string) => MatchedRecipe[];
+  reassignOrphanedIngredients: () => void;
 }
 
 const today = () => new Date().toISOString().split('T')[0];
@@ -127,6 +128,7 @@ export const useStore = create<StoreState>()(
 
       joinFamily: (inviteCode, myName) => {
         const existingFamily = get().family;
+        const currentId = get().currentMemberId;
         if (existingFamily && existingFamily.inviteCode === inviteCode) return;
 
         const newMember: Member = {
@@ -135,12 +137,19 @@ export const useStore = create<StoreState>()(
           avatar: MEMBER_AVATARS[existingFamily ? existingFamily.members.length % MEMBER_AVATARS.length : 0],
         };
         if (existingFamily) {
+          const migratedStock = get().stockIngredients.map((s) => {
+            if (s.addedByMemberId === currentId || s.addedByMemberId === DEFAULT_MEMBER_ID) {
+              return { ...s, addedByMemberId: newMember.id };
+            }
+            return s;
+          });
           set({
             family: {
               ...existingFamily,
               members: [...existingFamily.members, newMember],
             },
             currentMemberId: newMember.id,
+            stockIngredients: migratedStock,
           });
         } else {
           const family: Family = {
@@ -168,21 +177,28 @@ export const useStore = create<StoreState>()(
         if (!family) return;
 
         const remainingMembers = family.members.filter((m) => m.id !== currentId);
-        const migratedStock = get().stockIngredients.map((s) => ({
-          ...s,
-          addedByMemberId: DEFAULT_MEMBER_ID,
-        }));
 
         if (remainingMembers.length === 0) {
+          const migratedStock = get().stockIngredients.map((s) => ({
+            ...s,
+            addedByMemberId: DEFAULT_MEMBER_ID,
+          }));
           set({
             family: null,
             currentMemberId: DEFAULT_MEMBER_ID,
             stockIngredients: migratedStock,
           });
         } else {
+          const firstRemainingId = remainingMembers[0].id;
+          const migratedStock = get().stockIngredients.map((s) => {
+            if (s.addedByMemberId === currentId) {
+              return { ...s, addedByMemberId: firstRemainingId };
+            }
+            return s;
+          });
           set({
             family: { ...family, members: remainingMembers },
-            currentMemberId: DEFAULT_MEMBER_ID,
+            currentMemberId: firstRemainingId,
             stockIngredients: migratedStock,
           });
         }
@@ -205,8 +221,29 @@ export const useStore = create<StoreState>()(
         const family = get().family;
         if (!family) return;
         if (family.members.length <= 1) return;
+        const memberExists = family.members.some((m) => m.id === memberId);
+        if (!memberExists) return;
+
         const updatedMembers = family.members.filter((m) => m.id !== memberId);
-        set({ family: { ...family, members: updatedMembers } });
+        const newOwnerId = updatedMembers[0].id;
+
+        const migratedStock = get().stockIngredients.map((s) => {
+          if (s.addedByMemberId === memberId) {
+            return { ...s, addedByMemberId: newOwnerId };
+          }
+          return s;
+        });
+
+        let newCurrentMemberId = get().currentMemberId;
+        if (newCurrentMemberId === memberId) {
+          newCurrentMemberId = newOwnerId;
+        }
+
+        set({
+          family: { ...family, members: updatedMembers },
+          stockIngredients: migratedStock,
+          currentMemberId: newCurrentMemberId,
+        });
       },
 
       switchMember: (memberId) => {
@@ -423,6 +460,27 @@ export const useStore = create<StoreState>()(
           return a.cookTimeMinutes - b.cookTimeMinutes;
         });
       },
+
+      reassignOrphanedIngredients: () => {
+        const family = get().family;
+        if (!family) return;
+        const memberIds = new Set(family.members.map((m) => m.id));
+        const firstMemberId = family.members[0]?.id;
+        if (!firstMemberId) return;
+
+        const hasOrphans = get().stockIngredients.some(
+          (s) => !memberIds.has(s.addedByMemberId) && s.addedByMemberId !== DEFAULT_MEMBER_ID
+        );
+        if (!hasOrphans) return;
+
+        const migratedStock = get().stockIngredients.map((s) => {
+          if (!memberIds.has(s.addedByMemberId)) {
+            return { ...s, addedByMemberId: firstMemberId };
+          }
+          return s;
+        });
+        set({ stockIngredients: migratedStock });
+      },
     }),
     {
       name: 'kitchen-rescue-storage',
@@ -433,6 +491,15 @@ export const useStore = create<StoreState>()(
         family: state.family,
         currentMemberId: state.currentMemberId,
       }),
+      onRehydrateStorage: () => (state) => {
+        if (state && state.family && state.family.members.length > 0) {
+          try {
+            state.reassignOrphanedIngredients();
+          } catch (e) {
+            // ignore
+          }
+        }
+      },
     }
   )
 );
